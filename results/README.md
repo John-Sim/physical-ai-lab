@@ -6,7 +6,7 @@
 
 ### 2026-12-18 · 노트북 실행 환경 확인
 
-Ubuntu에서 NVIDIA 드라이버가 RTX 4060 Laptop을 인식했습니다. 다음 단계는 [PyTorch 연산 검사](../labs/01-pickcube/01_check_gpu.py)로 실제 텐서 연산 장치를 확인하는 것입니다.
+Ubuntu에서 NVIDIA 드라이버가 RTX 4060 Laptop을 인식했습니다. [PyTorch 연산 검사](../labs/01-pickcube/01_check_gpu.py)에서 행렬 곱의 결과 텐서가 `cuda:0`에 생성됐습니다.
 
 | 항목 | 측정값 |
 | --- | --- |
@@ -18,11 +18,26 @@ Ubuntu에서 NVIDIA 드라이버가 RTX 4060 Laptop을 인식했습니다. 다�
 | 시스템 메모리 | 총 30 GiB 중 25 GiB 사용 가능 |
 | Conda | 22.9.0 |
 
-측정 명령은 `nvidia-smi`, `lsb_release -a`, `free -h`, `conda --version`입니다. 메모리 사용량은 실습 시작 전 한 시점의 값입니다. CUDA Toolkit 설치 버전과 PyTorch의 CUDA 사용 여부는 아직 확인하지 않았습니다.
+측정 명령은 `nvidia-smi`, `lsb_release -a`, `free -h`, `conda --version`입니다. 메모리 사용량은 실습 시작 전 한 시점의 값입니다. 시스템 CUDA Toolkit 설치 버전은 별도로 확인하지 않았습니다.
 
-### 다음 검증 항목
+### 2026-12-18 · PyTorch GPU 연산 확인
 
-- [ ] Python, PyTorch, ManiSkill 버전 및 행렬 연산 장치
+저장소 루트에서 `python labs/01-pickcube/01_check_gpu.py`를 실행한 결과입니다.
+
+```text
+PyTorch 2.16.0+cu132 CUDA 13.2
+CUDA available True
+NVIDIA GeForce RTX 4060 Laptop GPU
+VRAM (GiB) 7.62
+Result torch.Size([1000, 1000]) cuda:0
+```
+
+PyTorch가 보고한 GPU 총 메모리는 7.62 GiB입니다. 위 표의 `nvidia-smi` 측정값과 차이가 있어 두 값을 각각 기록했습니다. 이 검사는 GPU 연산 가능 여부를 확인하며, 시뮬레이션 속도나 학습 성능은 측정하지 않습니다.
+
+### 검증 현황
+
+- [x] PyTorch 버전과 CUDA 행렬 연산 장치 확인
+- [ ] Python 및 ManiSkill 버전 확인
 - [ ] PickCube 관측과 행동의 크기, 초기화 시드 및 종료 조건
 - [ ] 전문가 시범 수, 궤적 길이 및 HDF5 검사 결과
 
