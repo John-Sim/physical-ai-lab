@@ -1,0 +1,90 @@
+"""Simulated FR3 only. Run the state check before trying the planner."""
+import argparse
+from prepare_fr3 import MODEL
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--vis", action="store_true")
+parser.add_argument("--solve", action="store_true")
+parser.add_argument("--save", help="New HDF5 path for a successful --solve run")
+parser.add_argument("--seed", type=int, default=0)
+args = parser.parse_args()
+if args.save and not args.solve:
+    parser.error("--save requires --solve")
+if not MODEL.is_file():
+    parser.error("First run prepare_fr3.py with the franka_description checkout")
+
+import gymnasium as gym
+import numpy as np
+import sapien
+from mani_skill.agents.robots.panda.panda import Panda
+from mani_skill.agents.registration import register_agent
+from mani_skill.envs.tasks.tabletop.pick_cube import PickCubeEnv
+from mani_skill.utils.registration import register_env
+
+
+@register_agent()
+class FR3Hand(Panda):
+    uid = "lab_fr3_hand"
+    urdf_path = str(MODEL)
+    arm_joint_names = [f"fr3_joint{i}" for i in range(1, 8)]
+
+
+@register_env("LabFR3PickCube-v1", max_episode_steps=300)
+class FR3PickCube(PickCubeEnv):
+    SUPPORTED_ROBOTS = [FR3Hand.uid]
+
+    def _initialize_episode(self, env_idx, options):
+        super()._initialize_episode(env_idx, options)
+        self.agent.reset(self.agent.keyframes["rest"].qpos.copy())
+        self.agent.robot.set_pose(sapien.Pose([-0.615, 0, 0]))
+
+
+env = gym.make("LabFR3PickCube-v1", robot_uids=FR3Hand.uid, num_envs=1,
+               obs_mode="state", control_mode="pd_joint_pos", sim_backend="cpu",
+               render_backend="gpu" if args.vis else "none")
+try:
+    obs, _ = env.reset(seed=args.seed)
+    robot = env.unwrapped.agent.robot
+    joints = [j.get_name() for j in robot.get_active_joints()]
+    print("Model", MODEL, "joints", joints)
+    print("Observation", obs.shape, "Action", env.action_space)
+    if joints != FR3Hand.arm_joint_names + FR3Hand.gripper_joint_names:
+        raise RuntimeError("Unexpected model or joint order")
+    if args.solve:
+        # The solver reads the active agent's URDF and uses its hand TCP.
+        from mani_skill.examples.motionplanning.panda.solutions.pick_cube import solve
+        class Capture(gym.Wrapper):
+            def reset(self, **kwargs):
+                state, info = self.env.reset(**kwargs)
+                self.states = [state[0].cpu().numpy().copy()]
+                self.actions = []
+                return state, info
+
+            def step(self, action):
+                command = np.asarray(action, dtype=np.float32).reshape(-1).copy()
+                output = self.env.step(action)
+                self.actions.append(command)
+                self.states.append(output[0][0].cpu().numpy().copy())
+                return output
+
+        capture = Capture(env)
+        result = solve(capture, seed=args.seed, vis=args.vis)
+        if not isinstance(result, tuple) or len(result) != 5:
+            raise RuntimeError("No completed trajectory from motion planner")
+        success = bool(result[-1]["success"].item())
+        print("Final success", success, "steps", len(capture.actions))
+        if args.save:
+            from record_demo import save_demo
+            saved = save_demo(args.save, capture.states, capture.actions, args.seed, success)
+            print("Saved" if saved else "Skipped unsuccessful run", args.save)
+    else:
+        hold = np.r_[robot.get_qpos()[0, :7].cpu().numpy(), 1.0].astype(np.float32)
+        for _ in range(100 if args.vis else 1):
+            obs, reward, done, timeout, info = env.step(hold)
+            if args.vis:
+                env.unwrapped.render_human()
+            if done.any() or timeout.any():
+                break
+        print("Hold step", obs.shape, "TCP", env.unwrapped.agent.tcp_pose.p)
+finally:
+    env.close()
