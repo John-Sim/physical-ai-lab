@@ -56,6 +56,22 @@ python labs/01-pickcube/03_inspect.py datasets/fr3/seed0.h5
 
 저장 형식은 학습용 최소 HDF5입니다. traj_0 그룹에 상태 T+1개와 명령 T개를 저장합니다. ManiSkill 전체 장면 재생에 필요한 시뮬레이터 상태와 JSON은 포함하지 않습니다.
 
+## 자동 집기 실행 오류 추적
+
+2026-12-18에 `--solve --vis`로 실행했을 때 관측 (1, 42)와 명령 (8,) 출력 후 `Segmentation fault (core dumped)`가 발생했습니다. 최종 성공 판정과 데이터 저장은 확인되지 않았습니다. 원인은 조사 중입니다.
+
+같은 시드로 아래 명령을 한 줄씩 실행합니다. 각 프로세스의 마지막 출력과 오류 스택에서 처음으로 차이가 나는 지점을 확인합니다.
+
+```bash
+python -m pip list | grep -Ei '^(mani.skill|sapien|mplib|numpy|torch|trimesh)[[:space:]]'
+python -X faulthandler -u labs/02-fr3/run_fr3.py
+python -X faulthandler -u labs/02-fr3/run_fr3.py --solve --seed 0
+python -X faulthandler -u labs/02-fr3/run_fr3.py --vis --auto-close
+python -X faulthandler -u labs/02-fr3/run_fr3.py --solve --vis --seed 0
+```
+
+기본 실행이 성공하고 화면 없는 자동 집기에서 충돌하면 플래너 로드와 경로 계산을 우선 확인합니다. 개별 테스트가 모두 성공하면 자동 집기 중의 렌더링과 종료 순서를 확인합니다. `Final success False`는 실행이 끝난 뒤의 과제 실패 판정입니다. 프로세스 충돌과 구분합니다.
+
 ## 검증 범위
 
 파이썬 구문, 합성 팔 링크와 ManiSkill 3.0.1 손 모델 결합, 합성 궤적의 저장과 검사, 실패 시 저장 생략과 덮어쓰기 차단을 확인했습니다. 노트북에서 FR3 로드와 초기 화면 출력을 확인했습니다. 수정 후 창 유지 동작과 경로 계획은 노트북에서 추가 검증이 필요합니다. SRDF는 인접 링크만 제외합니다. 모든 예제는 시뮬레이션 전용입니다.
