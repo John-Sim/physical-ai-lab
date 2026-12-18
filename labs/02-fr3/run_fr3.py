@@ -96,7 +96,9 @@ try:
                 return output
 
         capture = Capture(env)
-        result = solve(capture, seed=args.seed, vis=args.vis)
+        from planner_assets import planner_assets
+        with planner_assets(env.unwrapped.agent):
+            result = solve(capture, seed=args.seed, vis=args.vis)
         if not isinstance(result, tuple) or len(result) != 5:
             raise RuntimeError("No completed trajectory from motion planner")
         success = bool(result[-1]["success"].item())

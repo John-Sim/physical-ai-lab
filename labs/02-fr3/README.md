@@ -47,7 +47,7 @@ python labs/02-fr3/run_fr3.py --vis
 # Python 3.11, ManiSkill 3.0.1, MPlib 0.1.1
 V="$HOME/.cache/physical-ai-lab/fr3-np126"
 python -m venv --system-site-packages "$V"
-"$V/bin/python" -m pip install --only-binary=:all: --no-deps numpy==1.26.4
+"$V/bin/python" -m pip install --only-binary=:all: --no-deps numpy==1.26.4 opencv-python==4.11.0.86
 "$V/bin/python" -m pip check
 "$V/bin/python" -X faulthandler -u labs/02-fr3/run_fr3.py --solve --seed 0
 ```
@@ -93,7 +93,17 @@ Python 3.11.18, ManiSkill 3.0.1, SAPIEN 3.0.3, MPlib 0.1.1, NumPy 2.4.6, trimesh
 
 [ManiSkill 이슈 1100](https://github.com/mani-skill/ManiSkill/issues/1100)에서도 유사한 현상이 보고됐습니다. 이 조합에서 발생하는 충돌을 피하려고 NumPy 2와 MPlib 0.1.1을 함께 사용하면 자동 집기 실행 전에 안내 메시지로 중단합니다. 일반 자세 유지에는 이 제한이 없습니다.
 
-FR3에서의 재검증은 진행 전입니다. `Final success False`가 출력되면 플래너 초기화는 통과했지만 과제 목표에 도달하지 못했다는 뜻입니다.
+### 2026-12-18 · FR3 충돌 메시 경로 수정
+
+Python 3.11.18 보조 환경에서 NumPy 1.26.4를 적용한 뒤 이전 SIGSEGV 대신 메시 로딩 오류가 나타났습니다. SAPIEN용 URDF의 절대 경로 앞에 MPlib 0.1.1이 URDF 폴더를 다시 붙였고, convex 모드는 원본 STL 이름 뒤에 `.convex.stl`을 붙인 파일을 요청했습니다.
+
+[planner_assets.py](planner_assets.py)는 자동 집기 동안 임시 URDF와 SRDF를 사용합니다. 시각 요소는 제외하고 충돌 STL을 상대 경로로 연결합니다. 볼록 껍질 파일이 없으면 trimesh로 생성합니다. 원본 모델과 캐시는 수정하지 않습니다. 볼록 껍질은 오목한 부분을 채울 수 있어 실제 파지 공간과 차이가 날 수 있습니다.
+
+별도 Python 3.12 환경에서 기본 Panda 모델로 경로 중복을 재현했습니다. NumPy 1.26.4, MPlib 0.1.1, trimesh 5.2.5 조합에서 기존 볼록 껍질을 복사한 경우와 새로 생성한 경우 모두 관절 9개를 읽었습니다. FR3 자동 집기 성공 여부는 아직 확인 중입니다.
+
+보조 환경의 OpenCV 5.1은 NumPy 2 이상을 요구하므로 위 설치 예제에 OpenCV 4.11을 지정했습니다. ROS의 nmea-navsat-driver에서 pyserial 누락을 보고하면 보조 환경에만 `"$V/bin/python" -m pip install pyserial==3.5`를 실행할 수 있습니다. 이 경고는 메시 경로 문제와 별개입니다.
+
+ `Final success False`가 출력되면 플래너 초기화는 통과했지만 과제 목표에 도달하지 못했다는 뜻입니다.
 
 ## 검증 범위
 
