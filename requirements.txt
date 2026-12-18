@@ -1,0 +1,4 @@
+mani_skill>=3,<4
+torch>=2
+h5py>=3
+numpy

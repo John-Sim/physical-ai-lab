@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.pem
+*.key
+*.log
+*.h5
+*.pt
+*.pth
+*.onnx
+datasets/
+runs/
+wandb/
+.DS_Store
