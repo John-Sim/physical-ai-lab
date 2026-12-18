@@ -44,8 +44,18 @@ python labs/02-fr3/run_fr3.py --vis
 ## 3. 자동 집기와 데이터 수집
 
 ```bash
-python -m pip install mplib
-python labs/02-fr3/run_fr3.py --solve --vis --seed 0 --save datasets/fr3/seed0.h5
+# Python 3.11, ManiSkill 3.0.1, MPlib 0.1.1
+V="$HOME/.cache/physical-ai-lab/fr3-np126"
+python -m venv --system-site-packages "$V"
+"$V/bin/python" -m pip install --only-binary=:all: --no-deps numpy==1.26.4
+"$V/bin/python" -m pip check
+"$V/bin/python" -X faulthandler -u labs/02-fr3/run_fr3.py --solve --seed 0
+```
+
+기존 환경에서 ManiSkill과 MPlib가 설치된 상태로 실행합니다. 보조 환경이 기존 패키지를 공유하므로 NumPy 2 전용 패키지와 충돌할 수 있습니다. 의존성 검사와 화면 없는 실행이 통과하면 같은 터미널에서 아래 명령을 사용합니다.
+
+```bash
+"$V/bin/python" labs/02-fr3/run_fr3.py --solve --vis --seed 0 --save datasets/fr3/seed0.h5
 ```
 
 마지막 스텝에서 성공한 경우에만 새 파일을 만듭니다. 같은 이름의 기존 파일은 덮어쓰지 않습니다. 성공 로그를 확인한 후 검사합니다.
@@ -58,7 +68,7 @@ python labs/01-pickcube/03_inspect.py datasets/fr3/seed0.h5
 
 ## 자동 집기 실행 오류 추적
 
-2026-12-18에 `--solve --vis`로 실행했을 때 관측 (1, 42)와 명령 (8,) 출력 후 `Segmentation fault (core dumped)`가 발생했습니다. 최종 성공 판정과 데이터 저장은 확인되지 않았습니다. 원인은 조사 중입니다.
+2026-12-18에 `--solve --vis`로 실행했을 때 관측 (1, 42)와 명령 (8,) 출력 후 `Segmentation fault (core dumped)`가 발생했습니다. 최종 성공 판정과 데이터 저장은 확인되지 않았습니다.
 
 ### 2026-12-18 · 라이브러리 로딩 확인
 
@@ -69,19 +79,21 @@ SAPIEN OK
 MPLIB OK
 ```
 
-이 순서로 두 모듈을 가져올 때는 충돌이 재현되지 않았습니다. 이 검사에서는 FR3 모델을 플래너에 전달하거나 경로를 계산하지 않았습니다. 다음 검사는 GUI를 끈 `--solve --seed 0` 실행입니다.
+이 순서로 두 모듈을 가져올 때는 충돌이 재현되지 않았습니다. 이 검사에서는 FR3 모델을 플래너에 전달하거나 경로를 계산하지 않았습니다.
+### 2026-12-18 · 화면 없이 재현한 충돌
 
-같은 시드로 아래 명령을 한 줄씩 실행합니다. 각 프로세스의 마지막 출력과 오류 스택에서 처음으로 차이가 나는 지점을 확인합니다.
+Python 3.11.18, ManiSkill 3.0.1, SAPIEN 3.0.3, MPlib 0.1.1, NumPy 2.4.6, trimesh 5.2.5에서 `--solve`만으로도 충돌했습니다. 마지막 Python 프레임은 `mplib/planner.py` 65행의 `ArticulatedModel` 생성 호출입니다.
 
-```bash
-python -m pip list | grep -Ei '^(mani.skill|sapien|mplib|numpy|torch|trimesh)[[:space:]]'
-python -X faulthandler -u labs/02-fr3/run_fr3.py
-python -X faulthandler -u labs/02-fr3/run_fr3.py --solve --seed 0
-python -X faulthandler -u labs/02-fr3/run_fr3.py --vis --auto-close
-python -X faulthandler -u labs/02-fr3/run_fr3.py --solve --vis --seed 0
-```
+별도 Linux 환경의 Python 3.12에서 ManiSkill 기본 Panda URDF와 SRDF를 사용해 MPlib 0.1.1의 같은 생성자를 직접 호출했습니다.
 
-기본 실행이 성공하고 화면 없는 자동 집기에서 충돌하면 플래너 로드와 경로 계산을 우선 확인합니다. 개별 테스트가 모두 성공하면 자동 집기 중의 렌더링과 종료 순서를 확인합니다. `Final success False`는 실행이 끝난 뒤의 과제 실패 판정입니다. 프로세스 충돌과 구분합니다.
+| NumPy | 결과 |
+| --- | --- |
+| 2.4.6 | SIGSEGV, 종료 코드 139 |
+| 1.26.4 | 관절 이름 9개 조회, 종료 코드 0 |
+
+[ManiSkill 이슈 1100](https://github.com/mani-skill/ManiSkill/issues/1100)에서도 유사한 현상이 보고됐습니다. 이 조합에서 발생하는 충돌을 피하려고 NumPy 2와 MPlib 0.1.1을 함께 사용하면 자동 집기 실행 전에 안내 메시지로 중단합니다. 일반 자세 유지에는 이 제한이 없습니다.
+
+FR3에서의 재검증은 진행 전입니다. `Final success False`가 출력되면 플래너 초기화는 통과했지만 과제 목표에 도달하지 못했다는 뜻입니다.
 
 ## 검증 범위
 

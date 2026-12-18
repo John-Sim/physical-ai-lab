@@ -16,8 +16,16 @@ if args.save and not args.solve:
 if not MODEL.is_file():
     parser.error("First run prepare_fr3.py with the franka_description checkout")
 
-import gymnasium as gym
+from importlib.metadata import version
 import numpy as np
+
+if args.solve and version("mplib") == "0.1.1" and int(np.__version__.split(".")[0]) >= 2:
+    parser.error(
+        f"MPlib 0.1.1 can segfault with NumPy {np.__version__} in ArticulatedModel. "
+        "Run --solve with NumPy 1.26.4. See labs/02-fr3/README.md."
+    )
+
+import gymnasium as gym
 import sapien
 from mani_skill.agents.robots.panda.panda import Panda
 from mani_skill.agents.registration import register_agent
