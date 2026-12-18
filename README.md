@@ -2,7 +2,13 @@
 
 **Robot manipulation in simulation · ManiSkill / PyTorch / HDF5**
 
-How do we turn a simulated grasp into correctly aligned training data?
+## 현재 실습 · Franka Research 3 (FR3)
+
+[FR3 모델 준비 및 실행](labs/02-fr3/README.md) · [로봇 등록과 제어](labs/02-fr3/run_fr3.py) · [성공 궤적 저장](labs/02-fr3/record_demo.py)
+
+Franka 공식 FR3 팔 모델에 ManiSkill의 두 손가락 그리퍼를 연결합니다. 현재는 모델 변환 및 시뮬레이터 실행 검증 단계입니다. 아래 Panda 실험은 초기 환경 점검 기록입니다.
+
+## 초기 실험 · Panda
 
 가상 로봇이 큐브를 집는 한 번의 동작을 관측과 명령으로 분해합니다. 첫 실험의 목표는 학습에 사용할 각 명령이 **그 명령을 보내기 직전의 상태**와 짝을 이루는지 검증하는 것입니다.
 
