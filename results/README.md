@@ -4,16 +4,27 @@
 
 ## 01 · PickCube-v1
 
-목표 장비는 RTX 4060 Laptop입니다. 장비에서 실행한 로그는 아직 등록되지 않았습니다.
+### 2026-12-18 · 노트북 실행 환경 확인
 
-| 확인 항목 | 실측 결과 |
+Ubuntu에서 NVIDIA 드라이버가 RTX 4060 Laptop을 인식했습니다. 다음 단계는 [PyTorch 연산 검사](../labs/01-pickcube/01_check_gpu.py)로 실제 텐서 연산 장치를 확인하는 것입니다.
+
+| 항목 | 측정값 |
 | --- | --- |
-| OS / Python / PyTorch / ManiSkill | 미기록 |
-| CUDA 사용 여부 / 장치명 | 미기록 |
-| 관측 및 행동 크기 / seed | 미기록 |
-| 시범 수 / 궤적 길이 / 검사 결과 | 미기록 |
+| 운영체제 | Ubuntu 22.04.5 LTS (Jammy) |
+| GPU | NVIDIA GeForce RTX 4060 Laptop GPU |
+| GPU 메모리 | 총 8,188 MiB 중 552 MiB 사용 |
+| NVIDIA 드라이버 | 595.99.02 |
+| 드라이버가 표시한 CUDA 버전 | 13.2 |
+| 시스템 메모리 | 총 30 GiB 중 25 GiB 사용 가능 |
+| Conda | 22.9.0 |
 
-실행별로 날짜, 코드 버전, 명령, 관측된 결과, 오류와 해결 과정을 기록합니다. 로그에서 계정명, 호스트명, 내부 경로와 인증 정보를 제거하고 원본 데이터와 모델은 로컬에 보관합니다.
+측정 명령은 `nvidia-smi`, `lsb_release -a`, `free -h`, `conda --version`입니다. 메모리 사용량은 실습 시작 전 한 시점의 값입니다. CUDA Toolkit 설치 버전과 PyTorch의 CUDA 사용 여부는 아직 확인하지 않았습니다.
+
+### 다음 검증 항목
+
+- [ ] Python, PyTorch, ManiSkill 버전 및 행렬 연산 장치
+- [ ] PickCube 관측과 행동의 크기, 초기화 시드 및 종료 조건
+- [ ] 전문가 시범 수, 궤적 길이 및 HDF5 검사 결과
 
 ### 합성 데이터 검사
 
