@@ -1,9 +1,12 @@
 """Simulated FR3 only. Run the state check before trying the planner."""
 import argparse
+import time
 from prepare_fr3 import MODEL
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--vis", action="store_true")
+parser.add_argument("--auto-close", action="store_true",
+                    help="Exit after the last step instead of inspecting the scene")
 parser.add_argument("--solve", action="store_true")
 parser.add_argument("--save", help="New HDF5 path for a successful --solve run")
 parser.add_argument("--seed", type=int, default=0)
@@ -33,10 +36,27 @@ class FR3Hand(Panda):
 class FR3PickCube(PickCubeEnv):
     SUPPORTED_ROBOTS = [FR3Hand.uid]
 
+    def render_human(self):
+        # Never render a SAPIEN window again after it has been destroyed.
+        if self._viewer is not None and self._viewer.closed:
+            return self._viewer
+        return super().render_human()
+
     def _initialize_episode(self, env_idx, options):
         super()._initialize_episode(env_idx, options)
         self.agent.reset(self.agent.keyframes["rest"].qpos.copy())
         self.agent.robot.set_pose(sapien.Pose([-0.615, 0, 0]))
+
+
+def inspect_scene(sim):
+    """Process viewer events without stepping physics or extending the recording."""
+    viewer = sim.render_human()
+    if viewer.closed:
+        return
+    print("Inspecting final pose. Close the viewer or press Ctrl+C to exit.", flush=True)
+    while not viewer.closed:
+        time.sleep(1 / 30)
+        viewer = sim.render_human()
 
 
 env = gym.make("LabFR3PickCube-v1", robot_uids=FR3Hand.uid, num_envs=1,
@@ -81,10 +101,14 @@ try:
         hold = np.r_[robot.get_qpos()[0, :7].cpu().numpy(), 1.0].astype(np.float32)
         for _ in range(100 if args.vis else 1):
             obs, reward, done, timeout, info = env.step(hold)
-            if args.vis:
-                env.unwrapped.render_human()
+            if args.vis and env.unwrapped.render_human().closed:
+                break
             if done.any() or timeout.any():
                 break
         print("Hold step", obs.shape, "TCP", env.unwrapped.agent.tcp_pose.p)
+    if args.vis and not args.auto_close:
+        inspect_scene(env.unwrapped)
+except KeyboardInterrupt:
+    print("Stopped.")
 finally:
     env.close()
