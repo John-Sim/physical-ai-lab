@@ -56,6 +56,54 @@ class FR3PickCube(PickCubeEnv):
         self.agent.robot.set_pose(sapien.Pose([-0.615, 0, 0]))
 
 
+def solve(env, seed, vis):
+    """Plan one stage at a time. Stop before closing on a failed approach."""
+    from mani_skill.examples.motionplanning.panda.motionplanner import (
+        PandaArmMotionPlanningSolver,
+    )
+    from mani_skill.examples.motionplanning.base_motionplanner.utils import (
+        compute_grasp_info_by_obb, get_actor_obb,
+    )
+
+    env.reset(seed=seed)
+    sim = env.unwrapped
+    arm = sim.agent
+    solver = PandaArmMotionPlanningSolver(
+        env, base_pose=arm.robot.pose, vis=vis,
+        visualize_target_grasp_pose=vis, print_env_info=False,
+    )
+
+    def check_pose(stage):
+        q = arm.robot.get_qpos()[0].cpu().numpy().copy()
+        hits = solver.planner.check_for_self_collision(qpos=q)
+        pairs = sorted({(hit.link_name1, hit.link_name2) for hit in hits})
+        print(f"[{stage}] self-collisions: {pairs}", flush=True)
+        if pairs:
+            raise RuntimeError(f"{stage}: self-collision at current pose: {pairs}")
+
+    def move(stage, pose):
+        check_pose(stage)
+        print(f"[{stage}] target xyz: {pose.p}", flush=True)
+        path = solver.move_to_pose_with_screw(pose, dry_run=True)
+        if not isinstance(path, dict) or path.get("status") != "Success":
+            raise RuntimeError(f"{stage}: screw planning failed before execution")
+        return solver.follow_path(path)
+
+    try:
+        axis = arm.tcp.pose.to_transformation_matrix()[0, :3, 1].cpu().numpy()
+        down = np.array([0., 0., -1.])
+        grasp = compute_grasp_info_by_obb(
+            get_actor_obb(sim.cube), approaching=down, target_closing=axis, depth=0.025,
+        )
+        target = arm.build_grasp_pose(down, grasp["closing"], sim.cube.pose.sp.p)
+        move("approach", target * sapien.Pose([0, 0, -0.05]))
+        move("grasp", target)
+        solver.close_gripper()
+        return move("transfer", sapien.Pose(sim.goal_site.pose.sp.p, target.q))
+    finally:
+        solver.close()
+
+
 def inspect_scene(sim):
     """Process viewer events without stepping physics or extending the recording."""
     viewer = sim.render_human()
@@ -80,7 +128,7 @@ try:
         raise RuntimeError("Unexpected model or joint order")
     if args.solve:
         # The solver reads the active agent's URDF and uses its hand TCP.
-        from mani_skill.examples.motionplanning.panda.solutions.pick_cube import solve
+
         class Capture(gym.Wrapper):
             def reset(self, **kwargs):
                 state, info = self.env.reset(**kwargs)

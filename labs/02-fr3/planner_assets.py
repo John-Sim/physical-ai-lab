@@ -1,9 +1,41 @@
 """Prepare a temporary collision-only URDF for MPlib 0.1.1."""
 from contextlib import contextmanager
+from itertools import combinations
 from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
+
+
+def write_planner_srdf(tree, source, target):
+    """Preserve existing rules and exclude rigidly connected collision bodies."""
+    srdf = ET.parse(source)
+    known = {frozenset((e.attrib["link1"], e.attrib["link2"]))
+             for e in srdf.findall("disable_collisions")}
+    graph = {link.attrib["name"]: set() for link in tree.findall("link")}
+    for joint in tree.findall("joint"):
+        if joint.get("type") == "fixed":
+            a = joint.find("parent").attrib["link"]
+            b = joint.find("child").attrib["link"]
+            graph[a].add(b)
+            graph[b].add(a)
+    bodies = {link.attrib["name"] for link in tree.findall("link")
+              if link.find("collision") is not None}
+    unseen = set(graph)
+    while unseen:
+        stack = [unseen.pop()]
+        group = set()
+        while stack:
+            link = stack.pop()
+            group.add(link)
+            stack.extend(graph[link] & unseen)
+            unseen.difference_update(graph[link])
+        for a, b in combinations(sorted(group & bodies), 2):
+            if frozenset((a, b)) not in known:
+                ET.SubElement(srdf.getroot(), "disable_collisions",
+                              link1=a, link2=b, reason="Fixed")
+                print(f"Rigid assembly: {a} <-> {b}", flush=True)
+    srdf.write(target, encoding="utf-8", xml_declaration=True)
 
 
 def build_planner_model(source, directory):
@@ -36,7 +68,7 @@ def build_planner_model(source, directory):
                 surface.convex_hull.export(str(hull), file_type="stl")
             assets[path] = dest.name
         mesh.set("filename", assets[path])
-    shutil.copyfile(source.with_suffix(".srdf"), target.with_suffix(".srdf"))
+    write_planner_srdf(tree, source.with_suffix(".srdf"), target.with_suffix(".srdf"))
     tree.write(target, encoding="utf-8", xml_declaration=True)
     print(f"Planner model ready: {len(assets)} collision meshes", flush=True)
     return target
